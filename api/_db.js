@@ -14,9 +14,15 @@ export function roleAtLeast(userRole, minRole) {
 }
 
 export function getDb() {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
+  const url =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    Object.entries(process.env).find(
+      ([k, v]) => /(DATABASE_URL|POSTGRES_URL)$/i.test(k) && typeof v === 'string' && v.startsWith('postgres')
+    )?.[1];
   if (!url) {
-    throw new Error('Missing DATABASE_URL (or POSTGRES_URL) environment variable');
+    throw new Error('No Neon Postgres URL found in Vercel Environment Variables. Make sure the Tw1sT Neon store is connected to this project.');
   }
   return neon(url);
 }
