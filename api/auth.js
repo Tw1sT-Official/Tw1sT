@@ -1,0 +1,215 @@
+import {
+  getDb,
+  ensureSchema,
+  enforceAutoRules,
+  generateId,
+  hashPassword,
+  verifyPassword,
+  signToken,
+  getAuthedUser,
+  setCors,
+} from './_db.js';
+
+export default async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  try {
+    const sql = getDb();
+    await ensureSchema(sql);
+
+    if (req.method === 'GET') {
+      const user = await getAuthedUser(sql, req);
+      if (!user) return res.status(401).json({ error: 'Unauthorized' });
+
+      const roster = await sql`
+        SELECT id, username, nickname, role, presence, bio, game_ids,
+               trial_ends_at, member_since, is_locked, created_at
+        FROM twist_users
+        ORDER BY LOWER(nickname) ASC
+      `;
+      const myGroups = await sql`
+        SELECT group_id FROM twist_user_groups WHERE user_id = ${user.id}
+      `;
+      return res.status(200).json({
+        user,
+        roster,
+        joinedGroupIds: myGroups.map((r) => r.group_id),
+      });
+    }
+
+    if (req.method === 'PUT') {
+      const user = await getAuthedUser(sql, req);
+      if (!user) return res.status(401).json({ error: 'Unauthorized' });
+
+      const curRows = await sql`SELECT * FROM twist_users WHERE id = ${user.id}`;
+      const cur = curRows[0];
+
+      const nextUsername =
+        req.body?.username !== undefined
+          ? req.body.username.toString().trim().toLowerCase()
+          : cur.username;
+      const nextNickname =
+        req.body?.nickname !== undefined
+          ? req.body.nickname.toString().trim()
+          : cur.nickname;
+      const nextBio = req.body?.bio !== undefined ? req.body.bio.toString().trim() : cur.bio;
+      const nextPresence =
+        req.body?.presence !== undefined ? req.body.presence.toString().trim() : cur.presence;
+      const nextGameIds =
+        req.body?.gameIds !== undefined && typeof req.body.gameIds === 'object'
+          ? req.body.gameIds
+          : cur.game_ids;
+      const currentPassword = (req.body?.currentPassword || '').toString();
+      const newPassword = (req.body?.newPassword || '').toString();
+
+      if (!/^[a-z0-9_.-]{3,24}$/.test(nextUsername)) {
+        return res.status(400).json({ error: 'Username must be 3–24 characters.' });
+      }
+      if (nextNickname.length < 2 || nextNickname.length > 32) {
+        return res.status(400).json({ error: 'Nickname must be 2–32 characters.' });
+      }
+
+      if (nextUsername !== cur.username) {
+        const dup = await sql`SELECT id FROM twist_users WHERE username = ${nextUsername} AND id <> ${user.id}`;
+        if (dup.length > 0) return res.status(409).json({ error: 'Username already taken.' });
+      }
+
+      let nextPwHash = cur.password_hash;
+      if (newPassword.length > 0) {
+        if (!currentPassword || !verifyPassword(currentPassword, cur.password_hash)) {
+          return res.status(403).json({ error: 'Current password is incorrect.' });
+        }
+        if (newPassword.length < 6) {
+          return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+        }
+        nextPwHash = hashPassword(newPassword);
+      }
+
+      const updated = await sql`
+        UPDATE twist_users
+        SET username = ${nextUsername}, nickname = ${nextNickname}, bio = ${nextBio},
+            presence = ${nextPresence}, game_ids = ${JSON.stringify(nextGameIds)}::jsonb,
+            password_hash = ${nextPwHash}
+        WHERE id = ${user.id}
+        RETURNING id, username, nickname, role, presence, bio, game_ids,
+                  trial_ends_at, member_since, is_locked, created_at
+      `;
+      const token = signToken(updated[0]);
+      return res.status(200).json({ user: updated[0], token });
+    }
+
+    if (req.method === 'DELETE') {
+      const user = await getAuthedUser(sql, req);
+      if (!user) return res.status(401).json({ error: 'Unauthorized' });
+
+      const password = (req.body?.password || '').toString();
+      const rows = await sql`SELECT password_hash FROM twist_users WHERE id = ${user.id}`;
+      if (!password || !verifyPassword(password, rows[0].password_hash)) {
+        return res.status(403).json({ error: 'Password is incorrect.' });
+      }
+      await sql`DELETE FROM twist_users WHERE id = ${user.id}`;
+      return res.status(200).json({ deleted: user.id });
+    }
+
+    if (req.method === 'POST') {
+      await enforceAutoRules(sql);
+      const action = (req.query?.action || req.body?.action || 'login').toString().toLowerCase();
+      const rawUsername = (req.body?.username || '').toString().trim().toLowerCase();
+      const password = (req.body?.password || '').toString();
+
+      if (action === 'register') {
+        const nickname = (req.body?.nickname || '').toString().trim();
+        const inviteCode = (req.body?.inviteCode || '').toString().trim().toUpperCase();
+
+        if (!/^[a-z0-9_.-]{3,24}$/.test(rawUsername)) {
+          return res.status(400).json({ error: 'Username must be 3–24 characters.' });
+        }
+        if (nickname.length < 2 || nickname.length > 32) {
+          return res.status(400).json({ error: 'Nickname must be 2–32 characters.' });
+        }
+        if (password.length < 6) {
+          return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+        }
+        if (!inviteCode) {
+          return res.status(403).json({ error: 'Invite code required.' });
+        }
+
+        const invRows = await sql`
+          SELECT code, used_by, (expires_at IS NOT NULL AND expires_at < NOW()) AS is_expired
+          FROM twist_invites
+          WHERE code = ${inviteCode}
+        `;
+        if (invRows.length === 0 || invRows[0].used_by !== null) {
+          return res.status(403).json({ error: 'Invalid or already used invite code.' });
+        }
+        if (invRows[0].is_expired) {
+          return res.status(403).json({ error: 'Invite code expired.' });
+        }
+
+        const existing = await sql`SELECT id FROM twist_users WHERE username = ${rawUsername}`;
+        if (existing.length > 0) return res.status(409).json({ error: 'Username already taken.' });
+
+        const userCountRows = await sql`SELECT COUNT(*)::int AS c FROM twist_users`;
+        const isFirstUser = (userCountRows[0]?.c || 0) === 0;
+        const role = isFirstUser ? 'founder' : 'recruit';
+
+        const userId = generateId('u');
+        const pwHash = hashPassword(password);
+
+        const claimed = await sql`
+          UPDATE twist_invites
+          SET used_by = ${userId}, used_at = NOW()
+          WHERE code = ${inviteCode}
+            AND used_by IS NULL
+            AND (expires_at IS NULL OR expires_at > NOW())
+          RETURNING code
+        `;
+        if (claimed.length === 0) {
+          return res.status(403).json({ error: 'Invite code already claimed or expired.' });
+        }
+
+        const inserted = await sql`
+          INSERT INTO twist_users (id, username, nickname, password_hash, role, trial_ends_at, member_since)
+          VALUES (
+            ${userId}, ${rawUsername}, ${nickname}, ${pwHash}, ${role},
+            ${isFirstUser ? null : new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()},
+            ${isFirstUser ? new Date().toISOString() : null}
+          )
+          RETURNING id, username, nickname, role, presence, bio, game_ids,
+                    trial_ends_at, member_since, is_locked, created_at
+        `;
+        const token = signToken(inserted[0]);
+        return res.status(201).json({ token, user: inserted[0] });
+      }
+
+      if (!rawUsername || !password) {
+        return res.status(400).json({ error: 'Username and password required.' });
+      }
+      const rows = await sql`SELECT * FROM twist_users WHERE username = ${rawUsername}`;
+      if (rows.length === 0 || !verifyPassword(password, rows[0].password_hash)) {
+        return res.status(401).json({ error: 'Invalid username or password.' });
+      }
+      const u = rows[0];
+      const safeUser = {
+        id: u.id,
+        username: u.username,
+        nickname: u.nickname,
+        role: u.role,
+        presence: u.presence,
+        bio: u.bio,
+        game_ids: u.game_ids,
+        trial_ends_at: u.trial_ends_at,
+        member_since: u.member_since,
+        is_locked: u.is_locked,
+        created_at: u.created_at,
+      };
+      const token = signToken(safeUser);
+      return res.status(200).json({ token, user: safeUser });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (err) {
+    return res.status(500).json({ error: String(err?.message || err) });
+  }
+}

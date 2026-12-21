@@ -1,0 +1,11 @@
+{
+  "name": "twist-backend",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Tw1sT — Dedicated Team Backend (Vercel + Neon Postgres + Vercel Blob).",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@vercel/blob": "^2.3.3"
+  }
+}

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tw1sT Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #07090d;
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: clamp(16px, 4vw, 44px);
+    }
+    .hidden { display: none !important; }
+    .login-wrap { min-height: calc(100vh - 88px); display: flex; align-items: center; justify-content: center; }
+    .login-card {
+      width: 100%; max-width: 390px; background: #0e121b;
+      border: 1px solid #232b3d; border-radius: 16px; padding: 28px;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    h1 { color: #e11d48; font-size: 20px; letter-spacing: 2px; }
+    .box { background: #0e121b; border: 1px solid #232b3d; border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+    .section-title { font-size: 11px; color: #d4af37; font-weight: 800; letter-spacing: 1.5px; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select {
+      background: #07090d; border: 1px solid #232b3d; color: #fff;
+      padding: 10px 12px; border-radius: 9px; font-family: inherit; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: #e11d48; }
+    button {
+      background: #e11d48; color: #fff; border: none; padding: 10px 15px;
+      border-radius: 9px; font-family: inherit; font-weight: 900; font-size: 12px; cursor: pointer;
+    }
+    button.sec { background: transparent; color: #d4af37; border: 1px solid rgba(212,175,55,0.5); }
+    button.warn { background: transparent; color: #f59e0b; border: 1px solid rgba(245,158,11,0.5); }
+    button.danger { background: transparent; color: #f43f5e; border: 1px solid rgba(244,63,94,0.45); }
+    button.sm { padding: 6px 10px; font-size: 10px; }
+    .msg { margin-top: 12px; font-size: 12px; color: #10b981; }
+    .msg.err { color: #f43f5e; }
+    .list { display: grid; gap: 8px; }
+    .item {
+      display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
+      background: #07090d; border-radius: 10px; border: 1px solid #1e293b; gap: 10px; flex-wrap: wrap;
+    }
+    .code { font-size: 14px; font-weight: 900; letter-spacing: 1px; }
+    .meta { font-size: 10px; color: #64748b; margin-top: 3px; }
+    .tag { font-size: 10px; padding: 4px 8px; border-radius: 999px; font-weight: 800; }
+    .tag.open { background: rgba(16,185,129,0.16); color: #10b981; }
+    .tag.used { background: rgba(244,63,94,0.16); color: #f43f5e; }
+    .tag.exp { background: rgba(245,158,11,0.16); color: #f59e0b; }
+    .bar-track { width: 100%; height: 10px; background: #07090d; border: 1px solid #232b3d; border-radius: 999px; overflow: hidden; margin: 10px 0 8px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #e11d48, #d4af37); width: 0%; transition: width 0.3s ease; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+    .stat-pill { background: #07090d; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px; font-size: 11px; color: #94a3b8; }
+    .stat-pill strong { display: block; font-size: 14px; color: #f8fafc; margin-top: 2px; }
+    .pw-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: transparent; color: #94a3b8; padding: 4px 6px; display: inline-flex; }
+  </style>
+</head>
+<body>
+  <div id="adminLoginView" class="login-wrap">
+    <div class="login-card">
+      <h1 style="margin-bottom:20px">TW1ST ADMIN</h1>
+      <form id="adminLoginForm">
+        <div style="position:relative;margin-bottom:12px">
+          <input id="adminKeyInput" type="password" placeholder="Password" style="width:100%;padding-right:42px;font-size:16px" required />
+          <button type="button" id="toggleAdminPw" class="pw-btn"></button>
+        </div>
+        <button type="submit" style="width:100%">Login</button>
+        <div id="loginErr" class="msg err hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminPanelView" class="wrap hidden">
+    <div class="topbar">
+      <h1>TW1ST ADMIN</h1>
+      <div class="row">
+        <button class="sec sm" onclick="loadAll()">Refresh</button>
+        <button class="danger sm" onclick="lockAdmin()">Logout</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="section-title">DATABASE STORAGE (512 MB NEON)</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+        <div id="storageUsedText" style="font-size:14px;font-weight:900">--</div>
+        <div id="storageFreeText" style="font-size:11px;color:#10b981">--</div>
+      </div>
+      <div class="bar-track"><div id="storageBarFill" class="bar-fill"></div></div>
+
+      <div id="blobStorageWrap" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid #1e293b">
+        <div class="section-title" style="margin-bottom:6px">IMAGE STORAGE (1 GB TW1ST BLOB)</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+          <div id="blobUsedText" style="font-size:14px;font-weight:900">--</div>
+          <div id="blobFreeText" style="font-size:11px;color:#10b981">--</div>
+        </div>
+        <div class="bar-track"><div id="blobBarFill" class="bar-fill"></div></div>
+      </div>
+      <div id="storageCounts" class="stat-grid"></div>
+    </div>
+
+    <div class="box">
+      <div class="section-title">GENERATE 6-CHAR INVITE</div>
+      <div class="row">
+        <select id="expiry">
+          <option value="1">1 Hour</option>
+          <option value="24" selected>24 Hours</option>
+          <option value="168">7 Days</option>
+          <option value="0">Never</option>
+        </select>
+        <button onclick="generateCode()">+ Invite</button>
+      </div>
+      <div id="msg" class="msg"></div>
+    </div>
+
+    <div class="box">
+      <div class="section-title">TEAM ACCOUNTS (<span id="userCount">0</span>)</div>
+      <div id="userList" class="list"></div>
+    </div>
+
+    <div class="box">
+      <div class="section-title">INVITE CODES (<span id="inviteCount">0</span>)</div>
+      <div id="inviteList" class="list"></div>
+    </div>
+  </div>
+
+  <script>
+    const SESSION_KEY = 'twist_admin_key_v1';
+    let adminKey = sessionStorage.getItem(SESSION_KEY) || '';
+    const EYE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.35"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+    function esc(s = '') { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function setMsg(text, isErr = false) { const el = document.getElementById('msg'); el.textContent = text; el.className = isErr ? 'msg err' : 'msg'; }
+    function showPanel(u) { document.getElementById('adminLoginView').classList.toggle('hidden', u); document.getElementById('adminPanelView').classList.toggle('hidden', !u); }
+    function lockAdmin() { adminKey = ''; sessionStorage.removeItem(SESSION_KEY); document.getElementById('adminKeyInput').value = ''; showPanel(false); }
+
+    const toggleBtn = document.getElementById('toggleAdminPw');
+    toggleBtn.innerHTML = EYE_SVG;
+    toggleBtn.onclick = () => {
+      const inp = document.getElementById('adminKeyInput');
+      const showing = inp.type === 'text';
+      inp.type = showing ? 'password' : 'text';
+      toggleBtn.innerHTML = showing ? EYE_SVG : EYE_OFF_SVG;
+    };
+
+    document.getElementById('adminLoginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginErr');
+      errEl.classList.add('hidden');
+      const key = document.getElementById('adminKeyInput').value.trim();
+      const res = await fetch('/api/admin', { headers: { 'x-admin-key': key } });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('adminKeyInput').value = '';
+        errEl.textContent = data.error || 'Invalid password.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      adminKey = key;
+      sessionStorage.setItem(SESSION_KEY, key);
+      document.getElementById('adminKeyInput').value = '';
+      showPanel(true);
+      renderAll(data);
+    };
+
+    async function loadAll() {
+      const res = await fetch('/api/admin', { headers: { 'x-admin-key': adminKey } });
+      const data = await res.json();
+      if (res.status === 401) return lockAdmin();
+      renderAll(data);
+    }
+
+    async function generateCode() {
+      const expiryHours = Number(document.getElementById('expiry').value);
+      const res = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify({ expiryHours })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || 'Failed', true);
+      const code = (data.created || [])[0];
+      if (code) { navigator.clipboard?.writeText(code).catch(() => {}); setMsg('Copied: ' + code); }
+      await loadAll();
+    }
+
+    async function removeCode(code) {
+      if (!confirm('Remove invite code ' + code + '?')) return;
+      await fetch('/api/admin?code=' + encodeURIComponent(code), { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
+      setMsg('Removed code ' + code);
+      await loadAll();
+    }
+
+    async function resetPw(id, uname) {
+      if (!confirm('Reset password for @' + uname + ' to "123456"?')) return;
+      await fetch('/api/admin', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify({ action: 'resetPassword', userId: id })
+      });
+      setMsg('Password reset to 123456 for @' + uname);
+    }
+
+    async function setRole(id, role) {
+      await fetch('/api/admin', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify({ action: 'setRole', userId: id, role })
+      });
+      setMsg('Role updated to ' + role);
+      await loadAll();
+    }
+
+    async function removeUser(id, uname) {
+      if (!confirm('Permanently remove account @' + uname + '?')) return;
+      await fetch('/api/admin?userId=' + encodeURIComponent(id), { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
+      setMsg('Removed @' + uname);
+      await loadAll();
+    }
+
+    function renderAll(data) {
+      const s = data.storage;
+      if (s) {
+        const uMb = s.usedBytes / (1024 * 1024), lMb = s.limitBytes / (1024 * 1024), pct = Math.min(100, (uMb / lMb) * 100);
+        document.getElementById('storageUsedText').textContent = `${uMb.toFixed(2)} MB / ${lMb.toFixed(0)} MB (${pct.toFixed(1)}%)`;
+        document.getElementById('storageFreeText').textContent = `${Math.max(0, lMb - uMb).toFixed(2)} MB available`;
+        document.getElementById('storageBarFill').style.width = `${Math.max(1.5, pct)}%`;
+        const bw = document.getElementById('blobStorageWrap');
+        if (s.blob) {
+          bw.classList.remove('hidden');
+          const bu = s.blob.usedBytes / (1024 * 1024), bl = s.blob.limitBytes / (1024 * 1024), bp = Math.min(100, (bu / bl) * 100);
+          document.getElementById('blobUsedText').textContent = `${bu.toFixed(2)} MB / 1 GB (${bp.toFixed(1)}% • ${s.blob.fileCount} files)`;
+          document.getElementById('blobFreeText').textContent = `${Math.max(0, bl - bu).toFixed(2)} MB available`;
+          document.getElementById('blobBarFill').style.width = `${Math.max(1.5, bp)}%`;
+        } else { bw.classList.add('hidden'); }
+        const c = s.counts || {};
+        document.getElementById('storageCounts').innerHTML = [
+          ['Accounts', c.users ?? 0], ['Channels', c.channels ?? 0], ['Messages', c.messages ?? 0],
+          ['Polls', c.polls ?? 0], ['Apps', c.apps ?? 0], ['Alerts', c.alerts ?? 0]
+        ].map(([k, v]) => `<div class="stat-pill">${k}<strong>${v}</strong></div>`).join('');
+      }
+
+      const users = data.users || [];
+      document.getElementById('userCount').textContent = users.length;
+      document.getElementById('userList').innerHTML = users.length ? users.map(u => `
+        <div class="item">
+          <div>
+            <div class="code">${esc(u.nickname)} <span style="color:#64748b">@${esc(u.username)}</span> ${u.is_locked ? '<span class="tag used">LOCKED</span>' : ''}</div>
+            <div class="meta">Role: ${esc(u.role.toUpperCase())}</div>
+          </div>
+          <div class="row">
+            <select onchange="setRole('${esc(u.id)}', this.value)" style="padding:5px 8px;font-size:11px">
+              ${['founder','officer','veteran','member','recruit'].map(r => `<option value="${r}" ${u.role===r?'selected':''}>${r.toUpperCase()}</option>`).join('')}
+            </select>
+            <button class="warn sm" onclick="resetPw('${esc(u.id)}','${esc(u.username)}')">Reset PW (123456)</button>
+            <button class="danger sm" onclick="removeUser('${esc(u.id)}','${esc(u.username)}')">Remove</button>
+          </div>
+        </div>
+      `).join('') : '<div style="color:#64748b;font-size:12px;">No accounts yet.</div>';
+
+      const invs = data.invites || [];
+      document.getElementById('inviteCount').textContent = invs.length;
+      const now = Date.now();
+      document.getElementById('inviteList').innerHTML = invs.length ? invs.map(inv => {
+        const used = !!inv.used_by;
+        const expMs = inv.expires_at ? Date.parse(inv.expires_at) : null;
+        const expired = !used && (!!inv.is_expired || (expMs && expMs < now));
+        const cls = used ? 'used' : (expired ? 'exp' : 'open');
+        const lbl = used ? ('CLAIMED: ' + (inv.claimed_nickname || inv.claimed_username || 'USER')) : (expired ? 'EXPIRED' : 'AVAILABLE');
+        return `<div class="item">
+          <div><div class="code">${esc(inv.code)}</div><div class="meta">${expMs ? ('Expires: ' + new Date(expMs).toLocaleString()) : 'No expiration'}</div></div>
+          <div class="row">
+            <span class="tag ${cls}">${esc(lbl)}</span>
+            ${!used && !expired ? `<button class="sec sm" onclick="navigator.clipboard.writeText('${esc(inv.code)}');setMsg('Copied ${esc(inv.code)}')">Copy</button>` : ''}
+            <button class="danger sm" onclick="removeCode('${esc(inv.code)}')">Remove</button>
+          </div>
+        </div>`;
+      }).join('') : '<div style="color:#64748b;font-size:12px;">No invite codes yet.</div>';
+    }
+
+    if (adminKey) {
+      fetch('/api/admin', { headers: { 'x-admin-key': adminKey } })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => { showPanel(true); renderAll(d); })
+        .catch(() => lockAdmin());
+    }
+  </script>
+</body>
+</html>
