@@ -14,10 +14,11 @@ export function roleAtLeast(userRole, minRole) {
 }
 
 export function getDb() {
-  if (!process.env.DATABASE_URL) {
-    throw new Error('Missing DATABASE_URL environment variable');
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
+  if (!url) {
+    throw new Error('Missing DATABASE_URL (or POSTGRES_URL) environment variable');
   }
-  return neon(process.env.DATABASE_URL);
+  return neon(url);
 }
 
 let schemaReady = false;
