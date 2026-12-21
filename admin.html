@@ -64,6 +64,7 @@
     <div class="login-card">
       <h1 style="margin-bottom:20px">TW1ST ADMIN</h1>
       <form id="adminLoginForm">
+        <input id="adminUserInput" type="text" placeholder="Username" style="width:100%;margin-bottom:12px;font-size:16px" required />
         <div style="position:relative;margin-bottom:12px">
           <input id="adminKeyInput" type="password" placeholder="Password" style="width:100%;padding-right:42px;font-size:16px" required />
           <button type="button" id="toggleAdminPw" class="pw-btn"></button>
@@ -117,6 +118,11 @@
     </div>
 
     <div class="box">
+      <div class="section-title">RECRUIT APPLICATIONS (<span id="appCount">0</span>)</div>
+      <div id="appList" class="list"></div>
+    </div>
+
+    <div class="box">
       <div class="section-title">TEAM ACCOUNTS (<span id="userCount">0</span>)</div>
       <div id="userList" class="list"></div>
     </div>
@@ -129,14 +135,23 @@
 
   <script>
     const SESSION_KEY = 'twist_admin_key_v1';
+    const SESSION_USER = 'twist_admin_user_v1';
     let adminKey = sessionStorage.getItem(SESSION_KEY) || '';
+    let adminUser = sessionStorage.getItem(SESSION_USER) || '';
     const EYE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     const EYE_OFF_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.35"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
+    function authHeaders(extra = {}) { return { 'x-admin-user': adminUser, 'x-admin-key': adminKey, ...extra }; }
     function esc(s = '') { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function setMsg(text, isErr = false) { const el = document.getElementById('msg'); el.textContent = text; el.className = isErr ? 'msg err' : 'msg'; }
     function showPanel(u) { document.getElementById('adminLoginView').classList.toggle('hidden', u); document.getElementById('adminPanelView').classList.toggle('hidden', !u); }
-    function lockAdmin() { adminKey = ''; sessionStorage.removeItem(SESSION_KEY); document.getElementById('adminKeyInput').value = ''; showPanel(false); }
+    function lockAdmin() {
+      adminKey = ''; adminUser = '';
+      sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_USER);
+      document.getElementById('adminUserInput').value = '';
+      document.getElementById('adminKeyInput').value = '';
+      showPanel(false);
+    }
 
     const toggleBtn = document.getElementById('toggleAdminPw');
     toggleBtn.innerHTML = EYE_SVG;
@@ -151,24 +166,27 @@
       e.preventDefault();
       const errEl = document.getElementById('loginErr');
       errEl.classList.add('hidden');
+      const user = document.getElementById('adminUserInput').value.trim();
       const key = document.getElementById('adminKeyInput').value.trim();
-      const res = await fetch('/api/admin', { headers: { 'x-admin-key': key } });
+      const res = await fetch('/api/admin', { headers: { 'x-admin-user': user, 'x-admin-key': key } });
       const data = await res.json();
       if (!res.ok) {
         document.getElementById('adminKeyInput').value = '';
-        errEl.textContent = data.error || 'Invalid password.';
+        errEl.textContent = data.error || 'Invalid credentials.';
         errEl.classList.remove('hidden');
         return;
       }
-      adminKey = key;
+      adminUser = user; adminKey = key;
+      sessionStorage.setItem(SESSION_USER, user);
       sessionStorage.setItem(SESSION_KEY, key);
+      document.getElementById('adminUserInput').value = '';
       document.getElementById('adminKeyInput').value = '';
       showPanel(true);
       renderAll(data);
     };
 
     async function loadAll() {
-      const res = await fetch('/api/admin', { headers: { 'x-admin-key': adminKey } });
+      const res = await fetch('/api/admin', { headers: authHeaders() });
       const data = await res.json();
       if (res.status === 401) return lockAdmin();
       renderAll(data);
@@ -178,7 +196,7 @@
       const expiryHours = Number(document.getElementById('expiry').value);
       const res = await fetch('/api/admin', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ expiryHours })
       });
       const data = await res.json();
@@ -188,9 +206,30 @@
       await loadAll();
     }
 
+    async function approveApp(id, ign) {
+      if (!confirm('Approve ' + ign + ' and generate a 6-char invite code?')) return;
+      const res = await fetch('/api/admin', {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'approveApplication', applicationId: id })
+      });
+      const data = await res.json();
+      if (data.inviteCode) {
+        navigator.clipboard?.writeText(data.inviteCode).catch(() => {});
+        setMsg('Approved ' + ign + ' • Copied code: ' + data.inviteCode);
+      }
+      await loadAll();
+    }
+
+    async function removeApp(id) {
+      if (!confirm('Remove this application?')) return;
+      await fetch('/api/admin?applicationId=' + encodeURIComponent(id), { method: 'DELETE', headers: authHeaders() });
+      await loadAll();
+    }
+
     async function removeCode(code) {
       if (!confirm('Remove invite code ' + code + '?')) return;
-      await fetch('/api/admin?code=' + encodeURIComponent(code), { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
+      await fetch('/api/admin?code=' + encodeURIComponent(code), { method: 'DELETE', headers: authHeaders() });
       setMsg('Removed code ' + code);
       await loadAll();
     }
@@ -199,7 +238,7 @@
       if (!confirm('Reset password for @' + uname + ' to "123456"?')) return;
       await fetch('/api/admin', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'resetPassword', userId: id })
       });
       setMsg('Password reset to 123456 for @' + uname);
@@ -208,7 +247,7 @@
     async function setRole(id, role) {
       await fetch('/api/admin', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'setRole', userId: id, role })
       });
       setMsg('Role updated to ' + role);
@@ -217,7 +256,7 @@
 
     async function removeUser(id, uname) {
       if (!confirm('Permanently remove account @' + uname + '?')) return;
-      await fetch('/api/admin?userId=' + encodeURIComponent(id), { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
+      await fetch('/api/admin?userId=' + encodeURIComponent(id), { method: 'DELETE', headers: authHeaders() });
       setMsg('Removed @' + uname);
       await loadAll();
     }
@@ -243,6 +282,23 @@
           ['Polls', c.polls ?? 0], ['Apps', c.apps ?? 0], ['Alerts', c.alerts ?? 0]
         ].map(([k, v]) => `<div class="stat-pill">${k}<strong>${v}</strong></div>`).join('');
       }
+
+      const apps = data.applications || [];
+      document.getElementById('appCount').textContent = apps.length;
+      document.getElementById('appList').innerHTML = apps.length ? apps.map(a => `
+        <div class="item">
+          <div style="flex:1;min-width:220px">
+            <div class="code">${esc(a.ign)} <span class="tag ${a.status==='approved'?'open':'exp'}">${esc(a.status.toUpperCase())}</span></div>
+            <div class="meta">Games: ${esc(a.games)} • Contact: ${esc(a.contact)}</div>
+            ${a.message ? `<div class="meta" style="color:#cbd5e1">${esc(a.message)}</div>` : ''}
+            ${a.invite_code ? `<div class="meta" style="color:#10b981">Invite Code: <strong>${esc(a.invite_code)}</strong></div>` : ''}
+          </div>
+          <div class="row">
+            ${a.status !== 'approved' ? `<button class="sec sm" onclick="approveApp('${esc(a.id)}','${esc(a.ign)}')">Approve + Code</button>` : ''}
+            <button class="danger sm" onclick="removeApp('${esc(a.id)}')">Remove</button>
+          </div>
+        </div>
+      `).join('') : '<div style="color:#64748b;font-size:12px;">No recruit applications yet.</div>';
 
       const users = data.users || [];
       document.getElementById('userCount').textContent = users.length;
@@ -282,8 +338,8 @@
       }).join('') : '<div style="color:#64748b;font-size:12px;">No invite codes yet.</div>';
     }
 
-    if (adminKey) {
-      fetch('/api/admin', { headers: { 'x-admin-key': adminKey } })
+    if (adminKey && adminUser) {
+      fetch('/api/admin', { headers: authHeaders() })
         .then(r => r.ok ? r.json() : Promise.reject())
         .then(d => { showPanel(true); renderAll(d); })
         .catch(() => lockAdmin());

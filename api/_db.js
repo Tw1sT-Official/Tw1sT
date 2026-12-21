@@ -163,6 +163,19 @@ export async function ensureSchema(sql) {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS twist_applications (
+      id TEXT PRIMARY KEY,
+      ign TEXT NOT NULL,
+      games TEXT NOT NULL DEFAULT '',
+      contact TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      invite_code TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+
   // Seed default starter channels & game groups if empty
   const chCount = await sql`SELECT COUNT(*)::int AS c FROM twist_channels WHERE is_dm = FALSE AND is_group = FALSE`;
   if ((chCount[0]?.c || 0) === 0) {
@@ -284,5 +297,5 @@ export async function getAuthedUser(sql, req) {
 export function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-key');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-key, x-admin-user');
 }

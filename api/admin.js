@@ -7,14 +7,16 @@ export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
 
+  const expectedUser = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
   const expectedKey = (process.env.ADMIN_KEY || '').trim();
   if (!expectedKey) {
     return res.status(503).json({ error: 'ADMIN_KEY is not configured in Vercel.' });
   }
 
+  const providedUser = (req.headers['x-admin-user'] || '').toString().trim().toLowerCase();
   const providedKey = (req.headers['x-admin-key'] || '').toString().trim();
-  if (!providedKey || providedKey !== expectedKey) {
-    return res.status(401).json({ error: 'Invalid admin password.' });
+  if (!providedUser || providedUser !== expectedUser || !providedKey || providedKey !== expectedKey) {
+    return res.status(401).json({ error: 'Invalid admin username or password.' });
   }
 
   try {
@@ -36,6 +38,12 @@ export default async function handler(req, res) {
         SELECT id, username, nickname, role, is_locked, trial_ends_at, created_at
         FROM twist_users
         ORDER BY created_at DESC
+      `;
+      const applications = await sql`
+        SELECT id, ign, games, contact, message, status, invite_code, created_at
+        FROM twist_applications
+        ORDER BY created_at DESC
+        LIMIT 100
       `;
       const sizeRows = await sql`SELECT pg_database_size(current_database())::bigint AS bytes`;
       const countRows = await sql`
@@ -75,6 +83,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         invites,
         users,
+        applications,
         storage: {
           usedBytes: Number(sizeRows[0]?.bytes || 0),
           limitBytes: 512 * 1024 * 1024,
@@ -101,6 +110,21 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT') {
       const action = (req.body?.action || '').toString();
+
+      if (action === 'approveApplication') {
+        const appId = (req.body?.applicationId || '').toString().trim();
+        if (!appId) return res.status(400).json({ error: 'Missing applicationId.' });
+        const code = generateInviteCode();
+        const expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+        await sql`INSERT INTO twist_invites (code, expires_at) VALUES (${code}, ${expiresAt}) ON CONFLICT DO NOTHING`;
+        await sql`
+          UPDATE twist_applications
+          SET status = 'approved', invite_code = ${code}
+          WHERE id = ${appId}
+        `;
+        return res.status(200).json({ ok: true, inviteCode: code });
+      }
+
       const userId = (req.body?.userId || '').toString().trim();
       if (!userId) return res.status(400).json({ error: 'Missing userId.' });
 
@@ -134,6 +158,12 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'DELETE') {
+      const targetAppId = (req.query?.applicationId || req.body?.applicationId || '').toString().trim();
+      if (targetAppId) {
+        await sql`DELETE FROM twist_applications WHERE id = ${targetAppId}`;
+        return res.status(200).json({ removedApplication: targetAppId });
+      }
+
       const targetUserId = (req.query?.userId || req.body?.userId || '').toString().trim();
       if (targetUserId) {
         const deleted = await sql`DELETE FROM twist_users WHERE id = ${targetUserId} RETURNING id, username`;
