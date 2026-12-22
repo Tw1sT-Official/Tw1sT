@@ -1,4 +1,4 @@
-import { list } from '@vercel/blob';
+import { del, list } from '@vercel/blob';
 import { getDb, ensureSchema, enforceAutoRules, generateInviteCode, hashPassword, setCors } from './_db.js';
 
 const VALID_ROLES = new Set(['founder', 'officer', 'veteran', 'member', 'recruit']);
@@ -110,6 +110,38 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT') {
       const action = (req.body?.action || '').toString();
+
+      if (action === 'cleanData') {
+        await sql`DELETE FROM twist_messages`;
+        await sql`DELETE FROM twist_polls`;
+        await sql`DELETE FROM twist_apps`;
+        await sql`DELETE FROM twist_alerts`;
+        await sql`DELETE FROM twist_applications`;
+        await sql`DELETE FROM twist_invites`;
+        await sql`DELETE FROM twist_recruit_votes`;
+        await sql`DELETE FROM twist_user_groups`;
+        await sql`DELETE FROM twist_channel_members`;
+        await sql`DELETE FROM twist_channels WHERE is_dm = TRUE OR is_group = TRUE`;
+
+        let blobsDeleted = 0;
+        if (process.env.BLOB_READ_WRITE_TOKEN) {
+          try {
+            let cursor;
+            do {
+              const page = await list({ cursor, limit: 1000 });
+              const urls = page.blobs.map((b) => b.url).filter(Boolean);
+              if (urls.length > 0) {
+                await del(urls);
+                blobsDeleted += urls.length;
+              }
+              cursor = page.hasMore ? page.cursor : undefined;
+            } while (cursor);
+          } catch {
+            // Ignore blob cleanup errors if store is already empty
+          }
+        }
+        return res.status(200).json({ ok: true, cleaned: true, blobsDeleted });
+      }
 
       if (action === 'approveApplication') {
         const appId = (req.body?.applicationId || '').toString().trim();

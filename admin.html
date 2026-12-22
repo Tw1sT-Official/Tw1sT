@@ -101,6 +101,10 @@
         <div class="bar-track"><div id="blobBarFill" class="bar-fill"></div></div>
       </div>
       <div id="storageCounts" class="stat-grid"></div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="meta" style="margin:0">Wipe messages, polls, apps, alerts, invites, applications &amp; blobs while keeping all accounts.</div>
+        <button class="danger sm" onclick="cleanAllData()">Clean Data (Keep Accounts)</button>
+      </div>
     </div>
 
     <div class="box">
@@ -258,6 +262,20 @@
       if (!confirm('Permanently remove account @' + uname + '?')) return;
       await fetch('/api/admin?userId=' + encodeURIComponent(id), { method: 'DELETE', headers: authHeaders() });
       setMsg('Removed @' + uname);
+      await loadAll();
+    }
+
+    async function cleanAllData() {
+      if (!confirm('Clean all non-account data (messages, polls, apps, alerts, invites, applications, images)?\n\nAll user accounts will be KEPT.')) return;
+      if (!confirm('Are you sure? This cannot be undone.')) return;
+      const res = await fetch('/api/admin', {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'cleanData' })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || 'Clean failed', true);
+      setMsg('Cleaned all non-account data (deleted ' + (data.blobsDeleted || 0) + ' images). Accounts kept.');
       await loadAll();
     }
 
