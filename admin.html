@@ -11,43 +11,49 @@
       background: #07090d;
       color: #f8fafc;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      padding: clamp(16px, 4vw, 44px);
+      padding: clamp(14px, 4vw, 40px);
     }
     .hidden { display: none !important; }
-    .login-wrap { min-height: calc(100vh - 88px); display: flex; align-items: center; justify-content: center; }
+    .login-wrap { min-height: calc(100vh - 80px); display: flex; align-items: center; justify-content: center; }
     .login-card {
       width: 100%; max-width: 390px; background: #0e121b;
       border: 1px solid #232b3d; border-radius: 16px; padding: 28px;
     }
-    .wrap { max-width: 880px; margin: 0 auto; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
     h1 { color: #e11d48; font-size: 20px; letter-spacing: 2px; }
     .box { background: #0e121b; border: 1px solid #232b3d; border-radius: 14px; padding: 18px; margin-bottom: 18px; }
-    .section-title { font-size: 11px; color: #d4af37; font-weight: 800; letter-spacing: 1.5px; margin-bottom: 12px; }
+    .box-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .section-title { font-size: 11px; color: #d4af37; font-weight: 800; letter-spacing: 1.5px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    input, select {
+    input, select, textarea {
       background: #07090d; border: 1px solid #232b3d; color: #fff;
-      padding: 10px 12px; border-radius: 9px; font-family: inherit; font-size: 13px; outline: none;
+      padding: 9px 11px; border-radius: 9px; font-family: inherit; font-size: 13px; outline: none;
     }
-    input:focus, select:focus { border-color: #e11d48; }
+    input:focus, select:focus, textarea:focus { border-color: #e11d48; }
     button {
-      background: #e11d48; color: #fff; border: none; padding: 10px 15px;
+      background: #e11d48; color: #fff; border: none; padding: 9px 14px;
       border-radius: 9px; font-family: inherit; font-weight: 900; font-size: 12px; cursor: pointer;
     }
     button.sec { background: transparent; color: #d4af37; border: 1px solid rgba(212,175,55,0.5); }
+    button.info { background: transparent; color: #38bdf8; border: 1px solid rgba(56,189,248,0.45); }
     button.warn { background: transparent; color: #f59e0b; border: 1px solid rgba(245,158,11,0.5); }
     button.danger { background: transparent; color: #f43f5e; border: 1px solid rgba(244,63,94,0.45); }
     button.sm { padding: 6px 10px; font-size: 10px; }
-    .msg { margin-top: 12px; font-size: 12px; color: #10b981; }
-    .msg.err { color: #f43f5e; }
-    .list { display: grid; gap: 8px; }
+    .msg {
+      position: sticky; top: 10px; z-index: 20;
+      margin-bottom: 14px; font-size: 12px; padding: 10px 13px; border-radius: 10px;
+      background: rgba(16,185,129,0.14); border: 1px solid #10b981; color: #10b981;
+    }
+    .msg.err { background: rgba(244,63,94,0.14); border-color: #f43f5e; color: #fb7185; }
+    .list { display: grid; gap: 10px; }
     .item {
-      display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
+      display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 14px;
       background: #07090d; border-radius: 10px; border: 1px solid #1e293b; gap: 10px; flex-wrap: wrap;
     }
-    .code { font-size: 14px; font-weight: 900; letter-spacing: 1px; }
-    .meta { font-size: 10px; color: #64748b; margin-top: 3px; }
-    .tag { font-size: 10px; padding: 4px 8px; border-radius: 999px; font-weight: 800; }
+    .code { font-size: 14px; font-weight: 900; letter-spacing: 0.8px; }
+    .meta { font-size: 11px; color: #64748b; margin-top: 3px; }
+    .tag { font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 800; display: inline-block; }
     .tag.open { background: rgba(16,185,129,0.16); color: #10b981; }
     .tag.used { background: rgba(244,63,94,0.16); color: #f43f5e; }
     .tag.exp { background: rgba(245,158,11,0.16); color: #f59e0b; }
@@ -57,6 +63,19 @@
     .stat-pill { background: #07090d; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px; font-size: 11px; color: #94a3b8; }
     .stat-pill strong { display: block; font-size: 14px; color: #f8fafc; margin-top: 2px; }
     .pw-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: transparent; color: #94a3b8; padding: 4px 6px; display: inline-flex; }
+    .qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; margin-top: 8px; width: 100%; }
+    .qa-cell { background: #0e121b; border: 1px solid #1e293b; border-radius: 8px; padding: 7px 9px; font-size: 11px; }
+    .qa-cell .q { color: #94a3b8; font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .qa-cell .a { color: #f8fafc; margin-top: 3px; word-break: break-word; white-space: pre-wrap; }
+    .q-card {
+      background: #07090d; border: 1px solid #1e293b; border-radius: 10px; padding: 12px;
+      display: grid; gap: 8px;
+    }
+    .q-card-row { display: grid; grid-template-columns: 1fr 170px auto; gap: 8px; align-items: center; }
+    @media (max-width: 640px) { .q-card-row { grid-template-columns: 1fr; } }
+    .dossier-box {
+      width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #232b3d;
+    }
   </style>
 </head>
 <body>
@@ -70,7 +89,7 @@
           <button type="button" id="toggleAdminPw" class="pw-btn"></button>
         </div>
         <button type="submit" style="width:100%">Login</button>
-        <div id="loginErr" class="msg err hidden"></div>
+        <div id="loginErr" class="msg err hidden" style="position:static;margin-top:12px"></div>
       </form>
     </div>
   </div>
@@ -79,13 +98,17 @@
     <div class="topbar">
       <h1>TW1ST ADMIN</h1>
       <div class="row">
+        <a href="/" target="_blank" style="text-decoration:none"><button class="info sm" type="button">Public Form ↗</button></a>
         <button class="sec sm" onclick="loadAll()">Refresh</button>
         <button class="danger sm" onclick="lockAdmin()">Logout</button>
       </div>
     </div>
 
+    <div id="msg" class="msg hidden"></div>
+
+    <!-- STORAGE -->
     <div class="box">
-      <div class="section-title">DATABASE STORAGE (512 MB NEON)</div>
+      <div class="box-head"><div class="section-title">DATABASE STORAGE (512 MB NEON)</div></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <div id="storageUsedText" style="font-size:14px;font-weight:900">--</div>
         <div id="storageFreeText" style="font-size:11px;color:#10b981">--</div>
@@ -102,37 +125,61 @@
       </div>
       <div id="storageCounts" class="stat-grid"></div>
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div class="meta" style="margin:0">Wipe messages, polls, apps, alerts, invites, applications &amp; blobs while keeping all accounts.</div>
+        <div class="meta" style="margin:0">Wipe messages, polls, apps, alerts, invites, applications &amp; blobs while keeping accounts &amp; saved membership data.</div>
         <button class="danger sm" onclick="cleanAllData()">Clean Data (Keep Accounts)</button>
       </div>
     </div>
 
+    <!-- APPLICATION FORM BUILDER -->
     <div class="box">
-      <div class="section-title">GENERATE 6-CHAR INVITE</div>
-      <div class="row">
-        <select id="expiry">
-          <option value="1">1 Hour</option>
-          <option value="24" selected>24 Hours</option>
-          <option value="168">7 Days</option>
-          <option value="0">Never</option>
-        </select>
-        <button onclick="generateCode()">+ Invite</button>
+      <div class="box-head">
+        <div class="section-title">APPLICATION FORM BUILDER</div>
+        <div class="row">
+          <button class="sec sm" onclick="addQuestion()">+ Add Question</button>
+          <button class="sm" onclick="saveFormConfig()">Save Live Form</button>
+        </div>
       </div>
-      <div id="msg" class="msg"></div>
+      <div style="display:grid;gap:8px;margin-bottom:12px">
+        <input id="formTitleInput" type="text" placeholder="Form Title" />
+        <input id="formDescInput" type="text" placeholder="Form Description (shown on public apply page)" />
+      </div>
+      <div id="questionBuilderList" class="list"></div>
     </div>
 
+    <!-- RESPONDENTS / RECRUIT APPLICATIONS -->
     <div class="box">
-      <div class="section-title">RECRUIT APPLICATIONS (<span id="appCount">0</span>)</div>
+      <div class="box-head">
+        <div class="section-title">RESPONDENTS / APPLICATIONS (<span id="appCount">0</span>)</div>
+        <div class="row">
+          <button class="info sm" onclick="copyRespondentsText()">Copy Text</button>
+          <button class="sec sm" onclick="copyRespondentsCsv()">Copy CSV</button>
+        </div>
+      </div>
       <div id="appList" class="list"></div>
     </div>
 
+    <!-- TEAM ACCOUNTS & FOUNDER MEMBERSHIP DATA -->
     <div class="box">
-      <div class="section-title">TEAM ACCOUNTS (<span id="userCount">0</span>)</div>
+      <div class="box-head">
+        <div class="section-title">TEAM ACCOUNTS &amp; MEMBERSHIP RECORDS (<span id="userCount">0</span>)</div>
+      </div>
       <div id="userList" class="list"></div>
     </div>
 
+    <!-- INVITE CODES -->
     <div class="box">
-      <div class="section-title">INVITE CODES (<span id="inviteCount">0</span>)</div>
+      <div class="box-head">
+        <div class="section-title">INVITE CODES (<span id="inviteCount">0</span>)</div>
+        <div class="row">
+          <select id="expiry">
+            <option value="1">1 Hour</option>
+            <option value="24" selected>24 Hours</option>
+            <option value="168">7 Days</option>
+            <option value="0">Never</option>
+          </select>
+          <button class="sm" onclick="generateCode()">+ Invite</button>
+        </div>
+      </div>
       <div id="inviteList" class="list"></div>
     </div>
   </div>
@@ -142,13 +189,40 @@
     const SESSION_USER = 'twist_admin_user_v1';
     let adminKey = sessionStorage.getItem(SESSION_KEY) || '';
     let adminUser = sessionStorage.getItem(SESSION_USER) || '';
+    let formQuestions = [];
+    let latestApplications = [];
+    const openDossiers = new Set();
+
+    const QUESTION_TYPES = [
+      ['short_text', 'Short Text'],
+      ['paragraph', 'Paragraph'],
+      ['date', 'Date'],
+      ['multiple_choice', 'Multiple Choice'],
+      ['checkboxes', 'Checkboxes'],
+      ['dropdown', 'Dropdown'],
+    ];
+
     const EYE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     const EYE_OFF_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.35"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
     function authHeaders(extra = {}) { return { 'x-admin-user': adminUser, 'x-admin-key': adminKey, ...extra }; }
     function esc(s = '') { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-    function setMsg(text, isErr = false) { const el = document.getElementById('msg'); el.textContent = text; el.className = isErr ? 'msg err' : 'msg'; }
-    function showPanel(u) { document.getElementById('adminLoginView').classList.toggle('hidden', u); document.getElementById('adminPanelView').classList.toggle('hidden', !u); }
+    function fmtVal(v) { return Array.isArray(v) ? v.join(', ') : String(v ?? ''); }
+
+    let msgTimer;
+    function setMsg(text, isErr = false) {
+      const el = document.getElementById('msg');
+      el.textContent = text;
+      el.className = isErr ? 'msg err' : 'msg';
+      clearTimeout(msgTimer);
+      msgTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function showPanel(u) {
+      document.getElementById('adminLoginView').classList.toggle('hidden', u);
+      document.getElementById('adminPanelView').classList.toggle('hidden', !u);
+    }
+
     function lockAdmin() {
       adminKey = ''; adminUser = '';
       sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_USER);
@@ -196,6 +270,155 @@
       renderAll(data);
     }
 
+    // ---- Form Builder ----
+    function renderFormBuilder() {
+      const list = document.getElementById('questionBuilderList');
+      list.innerHTML = formQuestions.map((q, idx) => {
+        const needsOptions = ['multiple_choice', 'checkboxes', 'dropdown'].includes(q.type);
+        const typeOpts = QUESTION_TYPES.map(([val, lbl]) =>
+          `<option value="${val}" ${q.type === val ? 'selected' : ''}>${lbl}</option>`
+        ).join('');
+        return `
+          <div class="q-card">
+            <div class="q-card-row">
+              <input type="text" value="${esc(q.label)}" placeholder="Question label" onchange="updateQ(${idx}, 'label', this.value)" />
+              <select onchange="updateQ(${idx}, 'type', this.value)">${typeOpts}</select>
+              <div class="row">
+                <button class="sec sm" type="button" onclick="moveQ(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button class="sec sm" type="button" onclick="moveQ(${idx}, 1)" ${idx === formQuestions.length - 1 ? 'disabled' : ''}>↓</button>
+                <button class="danger sm" type="button" onclick="removeQ(${idx})">✕</button>
+              </div>
+            </div>
+            <div class="row" style="justify-content:space-between">
+              ${needsOptions
+                ? `<input style="flex:1;min-width:220px" type="text" value="${esc((q.options || []).join(', '))}" placeholder="Options (comma-separated, e.g. Valorant, LoL, MLBB)" onchange="updateQOptions(${idx}, this.value)" />`
+                : `<input style="flex:1;min-width:220px" type="text" value="${esc(q.placeholder || '')}" placeholder="Hint / placeholder text (optional)" onchange="updateQ(${idx}, 'placeholder', this.value)" />`
+              }
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;cursor:pointer">
+                <input type="checkbox" ${q.required ? 'checked' : ''} onchange="updateQ(${idx}, 'required', this.checked)" style="accent-color:#e11d48" />
+                Required
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addQuestion() {
+      formQuestions.push({
+        id: 'q_' + Date.now().toString(36),
+        label: 'New Question',
+        type: 'short_text',
+        required: false,
+        placeholder: '',
+        options: [],
+      });
+      renderFormBuilder();
+    }
+
+    function updateQ(idx, key, val) {
+      formQuestions[idx][key] = val;
+      if (key === 'type') renderFormBuilder();
+    }
+
+    function updateQOptions(idx, raw) {
+      formQuestions[idx].options = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+
+    function moveQ(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= formQuestions.length) return;
+      const tmp = formQuestions[idx];
+      formQuestions[idx] = formQuestions[target];
+      formQuestions[target] = tmp;
+      renderFormBuilder();
+    }
+
+    function removeQ(idx) {
+      if (formQuestions.length <= 1) return setMsg('Form must have at least 1 question.', true);
+      formQuestions.splice(idx, 1);
+      renderFormBuilder();
+    }
+
+    async function saveFormConfig() {
+      const title = document.getElementById('formTitleInput').value.trim() || 'Tw1sT Membership Application';
+      const description = document.getElementById('formDescInput').value.trim();
+      const res = await fetch('/api/admin', {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'saveForm', title, description, questions: formQuestions })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || 'Failed to save form.', true);
+      setMsg('Live application form saved! Public page updated.');
+    }
+
+    // ---- Respondents Helpers & Export ----
+    function extractAppPairs(a) {
+      const snap = Array.isArray(a.form_snapshot) ? a.form_snapshot : [];
+      const ans = a.answers && typeof a.answers === 'object' ? a.answers : {};
+      if (snap.length > 0) {
+        return snap.map((q) => ({ label: q.label, value: fmtVal(ans[q.id]) }));
+      }
+      const pairs = [];
+      if (a.ign) pairs.push({ label: 'IGN / Nickname', value: a.ign });
+      if (a.games) pairs.push({ label: 'Games Played', value: a.games });
+      if (a.contact) pairs.push({ label: 'Contact', value: a.contact });
+      if (a.message) pairs.push({ label: 'Message', value: a.message });
+      return pairs;
+    }
+
+    function copyRespondentsText() {
+      if (!latestApplications.length) return setMsg('No respondents to copy.', true);
+      const blocks = latestApplications.map((a, i) => {
+        const pairs = extractAppPairs(a);
+        const lines = [
+          `#${i + 1} — ${a.ign} [${(a.status || 'pending').toUpperCase()}] (${new Date(a.created_at).toLocaleString()})`,
+          ...pairs.map((p) => `  • ${p.label}: ${p.value || '-'}`),
+        ];
+        if (a.invite_code) lines.push(`  • Invite Code: ${a.invite_code}`);
+        return lines.join('\n');
+      });
+      navigator.clipboard.writeText(blocks.join('\n\n')).then(
+        () => setMsg(`Copied ${latestApplications.length} respondent(s) as formatted text.`),
+        () => setMsg('Clipboard permission blocked by browser.', true)
+      );
+    }
+
+    function csvCell(s) {
+      const str = String(s ?? '');
+      return /[",\n\r]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+    }
+
+    function copyRespondentsCsv() {
+      if (!latestApplications.length) return setMsg('No respondents to copy.', true);
+      const labelSet = new Set();
+      const rows = latestApplications.map((a) => {
+        const map = {};
+        for (const p of extractAppPairs(a)) {
+          labelSet.add(p.label);
+          map[p.label] = p.value;
+        }
+        return { app: a, map };
+      });
+      const dynamicHeaders = [...labelSet];
+      const headers = ['Submitted At', 'Status', 'Invite Code', ...dynamicHeaders];
+      const csvLines = [
+        headers.map(csvCell).join(','),
+        ...rows.map(({ app, map }) => [
+          new Date(app.created_at).toISOString(),
+          (app.status || 'pending').toUpperCase(),
+          app.invite_code || '',
+          ...dynamicHeaders.map((h) => map[h] || ''),
+        ].map(csvCell).join(','))
+      ];
+      navigator.clipboard.writeText(csvLines.join('\n')).then(
+        () => setMsg(`Copied ${latestApplications.length} respondent(s) as CSV (ready for Sheets/Excel).`),
+        () => setMsg('Clipboard permission blocked by browser.', true)
+      );
+    }
+
+    // ---- Admin Actions ----
     async function generateCode() {
       const expiryHours = Number(document.getElementById('expiry').value);
       const res = await fetch('/api/admin', {
@@ -206,12 +429,12 @@
       const data = await res.json();
       if (!res.ok) return setMsg(data.error || 'Failed', true);
       const code = (data.created || [])[0];
-      if (code) { navigator.clipboard?.writeText(code).catch(() => {}); setMsg('Copied: ' + code); }
+      if (code) { navigator.clipboard?.writeText(code).catch(() => {}); setMsg('Copied invite code: ' + code); }
       await loadAll();
     }
 
     async function approveApp(id, ign) {
-      if (!confirm('Approve ' + ign + ' and generate a 6-char invite code?')) return;
+      if (!confirm('Approve ' + ign + ' and generate a 6-char invite code linked to their membership record?')) return;
       const res = await fetch('/api/admin', {
         method: 'PUT',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
@@ -222,6 +445,17 @@
         navigator.clipboard?.writeText(data.inviteCode).catch(() => {});
         setMsg('Approved ' + ign + ' • Copied code: ' + data.inviteCode);
       }
+      await loadAll();
+    }
+
+    async function declineApp(id, ign) {
+      if (!confirm('Decline application from ' + ign + '?')) return;
+      await fetch('/api/admin', {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'declineApplication', applicationId: id })
+      });
+      setMsg('Declined ' + ign);
       await loadAll();
     }
 
@@ -265,8 +499,15 @@
       await loadAll();
     }
 
+    function toggleDossier(uid) {
+      if (openDossiers.has(uid)) openDossiers.delete(uid);
+      else openDossiers.add(uid);
+      const el = document.getElementById('dossier_' + uid);
+      if (el) el.classList.toggle('hidden', !openDossiers.has(uid));
+    }
+
     async function cleanAllData() {
-      if (!confirm('Clean all non-account data (messages, polls, apps, alerts, invites, applications, images)?\n\nAll user accounts will be KEPT.')) return;
+      if (!confirm('Clean all non-account data (messages, polls, apps, alerts, invites, applications, images)?\n\nAll user accounts and saved membership records will be KEPT.')) return;
       if (!confirm('Are you sure? This cannot be undone.')) return;
       const res = await fetch('/api/admin', {
         method: 'PUT',
@@ -275,11 +516,12 @@
       });
       const data = await res.json();
       if (!res.ok) return setMsg(data.error || 'Clean failed', true);
-      setMsg('Cleaned all non-account data (deleted ' + (data.blobsDeleted || 0) + ' images). Accounts kept.');
+      setMsg('Cleaned all non-account data (deleted ' + (data.blobsDeleted || 0) + ' images). Accounts & membership records kept.');
       await loadAll();
     }
 
     function renderAll(data) {
+      // Storage
       const s = data.storage;
       if (s) {
         const uMb = s.usedBytes / (1024 * 1024), lMb = s.limitBytes / (1024 * 1024), pct = Math.min(100, (uMb / lMb) * 100);
@@ -301,45 +543,79 @@
         ].map(([k, v]) => `<div class="stat-pill">${k}<strong>${v}</strong></div>`).join('');
       }
 
-      const apps = data.applications || [];
-      document.getElementById('appCount').textContent = apps.length;
-      document.getElementById('appList').innerHTML = apps.length ? apps.map(a => `
-        <div class="item">
-          <div style="flex:1;min-width:220px">
-            <div class="code">${esc(a.ign)} <span class="tag ${a.status==='approved'?'open':'exp'}">${esc(a.status.toUpperCase())}</span></div>
-            <div class="meta">Games: ${esc(a.games)} • Contact: ${esc(a.contact)}</div>
-            ${a.message ? `<div class="meta" style="color:#cbd5e1">${esc(a.message)}</div>` : ''}
-            ${a.invite_code ? `<div class="meta" style="color:#10b981">Invite Code: <strong>${esc(a.invite_code)}</strong></div>` : ''}
-          </div>
-          <div class="row">
-            ${a.status !== 'approved' ? `<button class="sec sm" onclick="approveApp('${esc(a.id)}','${esc(a.ign)}')">Approve + Code</button>` : ''}
-            <button class="danger sm" onclick="removeApp('${esc(a.id)}')">Remove</button>
-          </div>
-        </div>
-      `).join('') : '<div style="color:#64748b;font-size:12px;">No recruit applications yet.</div>';
+      // Form Builder
+      if (data.formConfig) {
+        document.getElementById('formTitleInput').value = data.formConfig.title || '';
+        document.getElementById('formDescInput').value = data.formConfig.description || '';
+        formQuestions = Array.isArray(data.formConfig.questions) ? JSON.parse(JSON.stringify(data.formConfig.questions)) : [];
+        renderFormBuilder();
+      }
 
+      // Respondents
+      latestApplications = data.applications || [];
+      document.getElementById('appCount').textContent = latestApplications.length;
+      document.getElementById('appList').innerHTML = latestApplications.length ? latestApplications.map((a) => {
+        const pairs = extractAppPairs(a);
+        const st = (a.status || 'pending').toLowerCase();
+        const tagCls = st === 'approved' ? 'open' : (st === 'declined' ? 'used' : 'exp');
+        return `
+          <div class="item">
+            <div style="flex:1;min-width:240px">
+              <div class="code">${esc(a.ign)} <span class="tag ${tagCls}">${esc(st.toUpperCase())}</span></div>
+              <div class="meta">Submitted: ${new Date(a.created_at).toLocaleString()}${a.invite_code ? ` • Code: <strong style="color:#10b981">${esc(a.invite_code)}</strong>` : ''}</div>
+            </div>
+            <div class="row">
+              ${st !== 'approved' ? `<button class="sec sm" onclick="approveApp('${esc(a.id)}','${esc(a.ign)}')">Approve + Code</button>` : ''}
+              ${a.invite_code ? `<button class="info sm" onclick="navigator.clipboard.writeText('${esc(a.invite_code)}');setMsg('Copied ${esc(a.invite_code)}')">Copy Code</button>` : ''}
+              ${st === 'pending' ? `<button class="warn sm" onclick="declineApp('${esc(a.id)}','${esc(a.ign)}')">Decline</button>` : ''}
+              <button class="danger sm" onclick="removeApp('${esc(a.id)}')">Remove</button>
+            </div>
+            <div class="qa-grid">
+              ${pairs.map((p) => `<div class="qa-cell"><div class="q">${esc(p.label)}</div><div class="a">${esc(p.value || '—')}</div></div>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('') : '<div style="color:#64748b;font-size:12px;">No respondents yet.</div>';
+
+      // Users + Membership Dossier
       const users = data.users || [];
       document.getElementById('userCount').textContent = users.length;
-      document.getElementById('userList').innerHTML = users.length ? users.map(u => `
-        <div class="item">
-          <div>
-            <div class="code">${esc(u.nickname)} <span style="color:#64748b">@${esc(u.username)}</span> ${u.is_locked ? '<span class="tag used">LOCKED</span>' : ''}</div>
-            <div class="meta">Role: ${esc(u.role.toUpperCase())}</div>
+      document.getElementById('userList').innerHTML = users.length ? users.map((u) => {
+        const md = u.membership_data && typeof u.membership_data === 'object' ? u.membership_data : {};
+        const fields = Array.isArray(md.fields) ? md.fields : [];
+        const hasDossier = fields.length > 0;
+        const isOpen = openDossiers.has(u.id);
+        return `
+          <div class="item">
+            <div>
+              <div class="code">${esc(u.nickname)} <span style="color:#64748b">@${esc(u.username)}</span> ${u.is_locked ? '<span class="tag used">LOCKED</span>' : ''}</div>
+              <div class="meta">Role: ${esc(u.role.toUpperCase())}${hasDossier ? ' • Membership Record Saved' : ''}</div>
+            </div>
+            <div class="row">
+              ${hasDossier ? `<button class="info sm" onclick="toggleDossier('${esc(u.id)}')">Membership Data</button>` : ''}
+              <select onchange="setRole('${esc(u.id)}', this.value)" style="padding:5px 8px;font-size:11px">
+                ${['founder','officer','veteran','member','recruit'].map((r) => `<option value="${r}" ${u.role===r?'selected':''}>${r.toUpperCase()}</option>`).join('')}
+              </select>
+              <button class="warn sm" onclick="resetPw('${esc(u.id)}','${esc(u.username)}')">Reset PW (123456)</button>
+              <button class="danger sm" onclick="removeUser('${esc(u.id)}','${esc(u.username)}')">Remove</button>
+            </div>
+            ${hasDossier ? `
+              <div id="dossier_${esc(u.id)}" class="dossier-box ${isOpen ? '' : 'hidden'}">
+                <div class="meta" style="color:#d4af37;margin-bottom:6px">MEMBERSHIP RECORD (FOUNDER / ADMIN ONLY)${md.appliedAt ? ' • Applied ' + new Date(md.appliedAt).toLocaleDateString() : ''}</div>
+                <div class="qa-grid">
+                  ${fields.map((f) => `<div class="qa-cell"><div class="q">${esc(f.label)}</div><div class="a">${esc(fmtVal(f.value) || '—')}</div></div>`).join('')}
+                </div>
+              </div>
+            ` : ''}
           </div>
-          <div class="row">
-            <select onchange="setRole('${esc(u.id)}', this.value)" style="padding:5px 8px;font-size:11px">
-              ${['founder','officer','veteran','member','recruit'].map(r => `<option value="${r}" ${u.role===r?'selected':''}>${r.toUpperCase()}</option>`).join('')}
-            </select>
-            <button class="warn sm" onclick="resetPw('${esc(u.id)}','${esc(u.username)}')">Reset PW (123456)</button>
-            <button class="danger sm" onclick="removeUser('${esc(u.id)}','${esc(u.username)}')">Remove</button>
-          </div>
-        </div>
-      `).join('') : '<div style="color:#64748b;font-size:12px;">No accounts yet.</div>';
+        `;
+      }).join('') : '<div style="color:#64748b;font-size:12px;">No accounts yet.</div>';
 
+      // Invite Codes
       const invs = data.invites || [];
       document.getElementById('inviteCount').textContent = invs.length;
       const now = Date.now();
-      document.getElementById('inviteList').innerHTML = invs.length ? invs.map(inv => {
+      document.getElementById('inviteList').innerHTML = invs.length ? invs.map((inv) => {
         const used = !!inv.used_by;
         const expMs = inv.expires_at ? Date.parse(inv.expires_at) : null;
         const expired = !used && (!!inv.is_expired || (expMs && expMs < now));
@@ -358,8 +634,8 @@
 
     if (adminKey && adminUser) {
       fetch('/api/admin', { headers: authHeaders() })
-        .then(r => r.ok ? r.json() : Promise.reject())
-        .then(d => { showPanel(true); renderAll(d); })
+        .then((r) => r.ok ? r.json() : Promise.reject())
+        .then((d) => { showPanel(true); renderAll(d); })
         .catch(() => lockAdmin());
     }
   </script>

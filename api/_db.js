@@ -170,11 +170,59 @@ export async function ensureSchema(sql) {
       games TEXT NOT NULL DEFAULT '',
       contact TEXT NOT NULL DEFAULT '',
       message TEXT NOT NULL DEFAULT '',
+      answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+      form_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb,
       status TEXT NOT NULL DEFAULT 'pending',
       invite_code TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS twist_form_config (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL DEFAULT 'Tw1sT Membership Application',
+      description TEXT NOT NULL DEFAULT 'Fill out the form below to apply for Tw1sT Team.',
+      questions JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+
+  // Safe schema migrations for existing databases
+  await sql`ALTER TABLE twist_users ADD COLUMN IF NOT EXISTS membership_data JSONB NOT NULL DEFAULT '{}'::jsonb`;
+  await sql`ALTER TABLE twist_applications ADD COLUMN IF NOT EXISTS answers JSONB NOT NULL DEFAULT '{}'::jsonb`;
+  await sql`ALTER TABLE twist_applications ADD COLUMN IF NOT EXISTS form_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb`;
+
+  // Seed default application form if empty
+  const formRows = await sql`SELECT id FROM twist_form_config WHERE id = 'default'`;
+  if (formRows.length === 0) {
+    const defaultQuestions = [
+      { id: 'q_ign', label: 'IGN / Nickname', type: 'short_text', required: true, placeholder: 'In-game name or alias', options: [] },
+      { id: 'q_birthdate', label: 'Birthdate', type: 'date', required: true, placeholder: '', options: [] },
+      { id: 'q_location', label: 'Current City / Location', type: 'short_text', required: true, placeholder: 'City, Province / Country', options: [] },
+      {
+        id: 'q_games',
+        label: 'Games Played',
+        type: 'checkboxes',
+        required: true,
+        placeholder: '',
+        options: ['League of Legends', 'Valorant', 'Mobile Legends', 'CS2 / FPS', 'Co-op / RPG', 'Other'],
+      },
+      { id: 'q_contact', label: 'Contact', type: 'short_text', required: true, placeholder: 'Discord / Messenger / Email', options: [] },
+      { id: 'q_purpose', label: 'Purpose for Joining Tw1sT', type: 'paragraph', required: true, placeholder: 'Why do you want to join the team?', options: [] },
+      { id: 'q_notes', label: 'Playstyle, Availability & Additional Info', type: 'paragraph', required: false, placeholder: 'Main role, rank, schedule, or anything that helps your case', options: [] },
+    ];
+    await sql`
+      INSERT INTO twist_form_config (id, title, description, questions)
+      VALUES (
+        'default',
+        'Tw1sT Membership Application',
+        'Complete this form to apply as a Tw1sT Recruit. Your info is saved for membership records.',
+        ${JSON.stringify(defaultQuestions)}::jsonb
+      )
+      ON CONFLICT DO NOTHING
+    `;
+  }
 
   // Seed default starter channels & game groups if empty
   const chCount = await sql`SELECT COUNT(*)::int AS c FROM twist_channels WHERE is_dm = FALSE AND is_group = FALSE`;

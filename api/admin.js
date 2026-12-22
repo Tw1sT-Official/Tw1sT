@@ -35,15 +35,20 @@ export default async function handler(req, res) {
         LIMIT 100
       `;
       const users = await sql`
-        SELECT id, username, nickname, role, is_locked, trial_ends_at, created_at
+        SELECT id, username, nickname, role, is_locked, trial_ends_at, created_at, membership_data
         FROM twist_users
         ORDER BY created_at DESC
       `;
       const applications = await sql`
-        SELECT id, ign, games, contact, message, status, invite_code, created_at
+        SELECT id, ign, games, contact, message, answers, form_snapshot, status, invite_code, created_at
         FROM twist_applications
         ORDER BY created_at DESC
-        LIMIT 100
+        LIMIT 200
+      `;
+      const formRows = await sql`
+        SELECT title, description, questions, updated_at
+        FROM twist_form_config
+        WHERE id = 'default'
       `;
       const sizeRows = await sql`SELECT pg_database_size(current_database())::bigint AS bytes`;
       const countRows = await sql`
@@ -84,6 +89,7 @@ export default async function handler(req, res) {
         invites,
         users,
         applications,
+        formConfig: formRows[0] || { title: 'Tw1sT Membership Application', description: '', questions: [] },
         storage: {
           usedBytes: Number(sizeRows[0]?.bytes || 0),
           limitBytes: 512 * 1024 * 1024,
@@ -141,6 +147,44 @@ export default async function handler(req, res) {
           }
         }
         return res.status(200).json({ ok: true, cleaned: true, blobsDeleted });
+      }
+
+      if (action === 'saveForm') {
+        const VALID_TYPES = new Set(['short_text', 'paragraph', 'date', 'multiple_choice', 'checkboxes', 'dropdown']);
+        const title = (req.body?.title || 'Tw1sT Membership Application').toString().trim().slice(0, 120);
+        const description = (req.body?.description || '').toString().trim().slice(0, 400);
+        const rawQs = Array.isArray(req.body?.questions) ? req.body.questions : [];
+        if (rawQs.length === 0) {
+          return res.status(400).json({ error: 'Form must have at least 1 question.' });
+        }
+        const cleaned = rawQs.slice(0, 40).map((q, idx) => {
+          const type = VALID_TYPES.has(q?.type) ? q.type : 'short_text';
+          const id = (q?.id || `q_${Date.now()}_${idx}`).toString().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || `q_${idx}`;
+          const label = (q?.label || `Question ${idx + 1}`).toString().trim().slice(0, 160);
+          const placeholder = (q?.placeholder || '').toString().trim().slice(0, 160);
+          const required = Boolean(q?.required);
+          const options = Array.isArray(q?.options)
+            ? q.options.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 30)
+            : [];
+          return { id, label, type, required, placeholder, options };
+        });
+        await sql`
+          INSERT INTO twist_form_config (id, title, description, questions, updated_at)
+          VALUES ('default', ${title}, ${description}, ${JSON.stringify(cleaned)}::jsonb, NOW())
+          ON CONFLICT (id) DO UPDATE
+          SET title = EXCLUDED.title,
+              description = EXCLUDED.description,
+              questions = EXCLUDED.questions,
+              updated_at = NOW()
+        `;
+        return res.status(200).json({ ok: true, formConfig: { title, description, questions: cleaned } });
+      }
+
+      if (action === 'declineApplication') {
+        const appId = (req.body?.applicationId || '').toString().trim();
+        if (!appId) return res.status(400).json({ error: 'Missing applicationId.' });
+        await sql`UPDATE twist_applications SET status = 'declined' WHERE id = ${appId}`;
+        return res.status(200).json({ ok: true });
       }
 
       if (action === 'approveApplication') {

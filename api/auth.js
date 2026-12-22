@@ -22,12 +22,20 @@ export default async function handler(req, res) {
       const user = await getAuthedUser(sql, req);
       if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
-      const roster = await sql`
-        SELECT id, username, nickname, role, presence, bio, game_ids,
-               trial_ends_at, member_since, is_locked, created_at
-        FROM twist_users
-        ORDER BY LOWER(nickname) ASC
-      `;
+      const isFounder = user.role === 'founder';
+      const roster = isFounder
+        ? await sql`
+            SELECT id, username, nickname, role, presence, bio, game_ids,
+                   trial_ends_at, member_since, is_locked, created_at, membership_data
+            FROM twist_users
+            ORDER BY LOWER(nickname) ASC
+          `
+        : await sql`
+            SELECT id, username, nickname, role, presence, bio, game_ids,
+                   trial_ends_at, member_since, is_locked, created_at
+            FROM twist_users
+            ORDER BY LOWER(nickname) ASC
+          `;
       const myGroups = await sql`
         SELECT group_id FROM twist_user_groups WHERE user_id = ${user.id}
       `;
@@ -169,12 +177,38 @@ export default async function handler(req, res) {
           return res.status(403).json({ error: 'Invite code already claimed or expired.' });
         }
 
+        // Link application membership record if this invite code came from an approved application
+        let membershipData = {};
+        const appRows = await sql`
+          SELECT id, ign, games, contact, message, answers, form_snapshot, created_at
+          FROM twist_applications
+          WHERE invite_code = ${inviteCode}
+          ORDER BY created_at DESC
+          LIMIT 1
+        `;
+        if (appRows.length > 0) {
+          const app = appRows[0];
+          const snap = Array.isArray(app.form_snapshot) ? app.form_snapshot : [];
+          const ans = app.answers && typeof app.answers === 'object' ? app.answers : {};
+          const fields = snap.length > 0
+            ? snap.map((q) => ({ id: q.id, label: q.label, type: q.type, value: ans[q.id] ?? '' }))
+            : Object.entries(ans).map(([k, v]) => ({ id: k, label: k, type: 'short_text', value: v }));
+          membershipData = {
+            applicationId: app.id,
+            appliedAt: app.created_at,
+            inviteCode,
+            ign: app.ign,
+            fields,
+          };
+        }
+
         const inserted = await sql`
-          INSERT INTO twist_users (id, username, nickname, password_hash, role, trial_ends_at, member_since)
+          INSERT INTO twist_users (id, username, nickname, password_hash, role, trial_ends_at, member_since, membership_data)
           VALUES (
             ${userId}, ${rawUsername}, ${nickname}, ${pwHash}, ${role},
             ${isFirstUser ? null : new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()},
-            ${isFirstUser ? new Date().toISOString() : null}
+            ${isFirstUser ? new Date().toISOString() : null},
+            ${JSON.stringify(membershipData)}::jsonb
           )
           RETURNING id, username, nickname, role, presence, bio, game_ids,
                     trial_ends_at, member_since, is_locked, created_at

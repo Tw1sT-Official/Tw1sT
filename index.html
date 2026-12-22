@@ -15,11 +15,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 20px 14px;
     }
     .card {
       width: 100%;
-      max-width: 440px;
+      max-width: 520px;
       background: #0e121b;
       border: 1px solid #232b3d;
       border-radius: 16px;
@@ -31,27 +31,23 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      margin-bottom: 22px;
+      margin-bottom: 10px;
     }
-    .tri {
-      width: 0;
-      height: 0;
-      border-left: 14px solid transparent;
-      border-right: 14px solid transparent;
-      border-bottom: 24px solid #e11d48;
-    }
-    h1 { font-size: 22px; letter-spacing: 3.5px; font-weight: 900; }
-    .group { margin-bottom: 14px; }
-    label {
+    h1 { font-size: 22px; letter-spacing: 3.5px; font-weight: 900; color: #ff1a2e; }
+    .form-title { text-align: center; font-size: 14px; font-weight: 800; color: #f8fafc; margin-bottom: 6px; }
+    .form-desc { text-align: center; font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 22px; }
+    .group { margin-bottom: 16px; }
+    label.q-label {
       display: block;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 800;
-      color: #94a3b8;
-      letter-spacing: 1px;
-      margin-bottom: 6px;
+      color: #cbd5e1;
+      letter-spacing: 0.7px;
+      margin-bottom: 7px;
       text-transform: uppercase;
     }
-    input, textarea {
+    .req { color: #ff1a2e; margin-left: 3px; }
+    input[type="text"], input[type="date"], textarea, select {
       width: 100%;
       background: #07090d;
       border: 1px solid #232b3d;
@@ -62,8 +58,25 @@
       font-size: 16px;
       outline: none;
     }
-    input:focus, textarea:focus { border-color: #e11d48; }
+    input[type="date"] { color-scheme: dark; }
+    input:focus, textarea:focus, select:focus { border-color: #ff1a2e; }
     textarea { resize: vertical; min-height: 92px; }
+    .choice-list { display: grid; gap: 8px; }
+    .choice-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #07090d;
+      border: 1px solid #232b3d;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    .choice-item:hover { border-color: #ff1a2e; }
+    .choice-item input { accent-color: #ff1a2e; width: 16px; height: 16px; cursor: pointer; }
     button {
       width: 100%;
       background: #e11d48;
@@ -74,77 +87,156 @@
       font-family: inherit;
       font-size: 13px;
       font-weight: 900;
-      letter-spacing: 1px;
+      letter-spacing: 1.2px;
       cursor: pointer;
-      margin-top: 6px;
+      margin-top: 8px;
+      text-transform: uppercase;
     }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .msg { margin-top: 14px; font-size: 12px; padding: 10px 12px; border-radius: 9px; display: none; }
+    .msg { margin-top: 14px; font-size: 12px; padding: 11px 12px; border-radius: 9px; display: none; line-height: 1.5; }
     .msg.ok { display: block; background: rgba(16,185,129,0.14); border: 1px solid #10b981; color: #10b981; }
     .msg.err { display: block; background: rgba(225,29,72,0.14); border: 1px solid #e11d48; color: #fb7185; }
+    .loading { text-align: center; color: #64748b; font-size: 12px; padding: 24px 0; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="brand">
-      <div class="tri"></div>
       <h1>TW1ST</h1>
     </div>
+    <div id="formTitle" class="form-title">Tw1sT Membership Application</div>
+    <div id="formDesc" class="form-desc"></div>
 
-    <form id="applyForm">
-      <div class="group">
-        <label>IGN / Nickname</label>
-        <input id="ign" type="text" placeholder="IGN / Nickname" required />
-      </div>
-      <div class="group">
-        <label>Games Played</label>
-        <input id="games" type="text" placeholder="Games Played" required />
-      </div>
-      <div class="group">
-        <label>Contact</label>
-        <input id="contact" type="text" placeholder="Discord / Messenger / Email" required />
-      </div>
-      <div class="group">
-        <label>About You</label>
-        <textarea id="message" placeholder="Role, rank, or why you want to join"></textarea>
-      </div>
-      <button id="submitBtn" type="submit">Apply</button>
+    <div id="loadingBox" class="loading">Loading application form...</div>
+
+    <form id="applyForm" style="display:none">
+      <div id="fieldsContainer"></div>
+      <button id="submitBtn" type="submit">Submit Application</button>
       <div id="statusMsg" class="msg"></div>
     </form>
   </div>
 
   <script>
+    let currentQuestions = [];
+
+    function esc(s = '') {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderForm(form) {
+      currentQuestions = Array.isArray(form.questions) ? form.questions : [];
+      document.getElementById('formTitle').textContent = form.title || 'Tw1sT Membership Application';
+      document.getElementById('formDesc').textContent = form.description || '';
+      const container = document.getElementById('fieldsContainer');
+
+      container.innerHTML = currentQuestions.map((q) => {
+        const reqStar = q.required ? '<span class="req">*</span>' : '';
+        const reqAttr = q.required ? 'required' : '';
+        const ph = esc(q.placeholder || '');
+        const id = esc(q.id);
+        let control = '';
+
+        if (q.type === 'paragraph') {
+          control = `<textarea data-qid="${id}" placeholder="${ph}" ${reqAttr}></textarea>`;
+        } else if (q.type === 'date') {
+          control = `<input type="date" data-qid="${id}" ${reqAttr} />`;
+        } else if (q.type === 'dropdown') {
+          const opts = (q.options || []).map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+          control = `<select data-qid="${id}" ${reqAttr}><option value="">Select an option...</option>${opts}</select>`;
+        } else if (q.type === 'multiple_choice') {
+          control = `<div class="choice-list">${(q.options || []).map((o) => `
+            <label class="choice-item">
+              <input type="radio" name="mc_${id}" value="${esc(o)}" ${reqAttr} />
+              <span>${esc(o)}</span>
+            </label>`).join('')}</div>`;
+        } else if (q.type === 'checkboxes') {
+          control = `<div class="choice-list">${(q.options || []).map((o) => `
+            <label class="choice-item">
+              <input type="checkbox" name="cb_${id}" value="${esc(o)}" />
+              <span>${esc(o)}</span>
+            </label>`).join('')}</div>`;
+        } else {
+          control = `<input type="text" data-qid="${id}" placeholder="${ph}" ${reqAttr} />`;
+        }
+
+        return `<div class="group"><label class="q-label">${esc(q.label)}${reqStar}</label>${control}</div>`;
+      }).join('');
+
+      document.getElementById('loadingBox').style.display = 'none';
+      document.getElementById('applyForm').style.display = 'block';
+    }
+
+    async function loadForm() {
+      try {
+        const res = await fetch('/api/apply');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to load form.');
+        renderForm(data.form || {});
+      } catch (err) {
+        document.getElementById('loadingBox').textContent = 'Could not load form: ' + err.message;
+      }
+    }
+
     document.getElementById('applyForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
       const msg = document.getElementById('statusMsg');
       msg.className = 'msg';
+
+      const answers = {};
+      for (const q of currentQuestions) {
+        if (q.type === 'checkboxes') {
+          const checked = [...document.querySelectorAll(`input[name="cb_${CSS.escape(q.id)}"]:checked`)].map((el) => el.value);
+          if (q.required && checked.length === 0) {
+            msg.textContent = `Please select at least one option for "${q.label}".`;
+            msg.className = 'msg err';
+            return;
+          }
+          answers[q.id] = checked;
+        } else if (q.type === 'multiple_choice') {
+          const sel = document.querySelector(`input[name="mc_${CSS.escape(q.id)}"]:checked`);
+          const val = sel ? sel.value : '';
+          if (q.required && !val) {
+            msg.textContent = `Please choose an option for "${q.label}".`;
+            msg.className = 'msg err';
+            return;
+          }
+          answers[q.id] = val;
+        } else {
+          const el = document.querySelector(`[data-qid="${CSS.escape(q.id)}"]`);
+          const val = el ? el.value.trim() : '';
+          if (q.required && !val) {
+            msg.textContent = `"${q.label}" is required.`;
+            msg.className = 'msg err';
+            return;
+          }
+          answers[q.id] = val;
+        }
+      }
+
       btn.disabled = true;
       btn.textContent = 'Submitting...';
       try {
         const res = await fetch('/api/apply', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ign: document.getElementById('ign').value.trim(),
-            games: document.getElementById('games').value.trim(),
-            contact: document.getElementById('contact').value.trim(),
-            message: document.getElementById('message').value.trim(),
-          })
+          body: JSON.stringify({ answers })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Submission failed');
         document.getElementById('applyForm').reset();
-        msg.textContent = 'Application submitted. An Officer or Founder will reach out with your 6-character invite code.';
+        msg.textContent = 'Application submitted! Your membership info has been recorded. An Officer or Founder will reach out with your 6-character invite code once approved.';
         msg.className = 'msg ok';
       } catch (err) {
         msg.textContent = err.message;
         msg.className = 'msg err';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Apply';
+        btn.textContent = 'Submit Application';
       }
     };
+
+    loadForm();
   </script>
 </body>
 </html>
