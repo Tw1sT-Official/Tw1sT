@@ -594,7 +594,7 @@
             <div class="row">
               ${hasDossier ? `<button class="info sm" onclick="toggleDossier('${esc(u.id)}')">Membership Data</button>` : ''}
               <select onchange="setRole('${esc(u.id)}', this.value)" style="padding:5px 8px;font-size:11px">
-                ${['founder','officer','veteran','member','recruit'].map((r) => `<option value="${r}" ${u.role===r?'selected':''}>${r.toUpperCase()}</option>`).join('')}
+                ${['founder','officer','member','recruit'].map((r) => `<option value="${r}" ${u.role===r?'selected':''}>${r.toUpperCase()}</option>`).join('')}
               </select>
               <button class="warn sm" onclick="resetPw('${esc(u.id)}','${esc(u.username)}')">Reset PW (123456)</button>
               <button class="danger sm" onclick="removeUser('${esc(u.id)}','${esc(u.username)}')">Remove</button>

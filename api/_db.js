@@ -4,9 +4,8 @@ import crypto from 'node:crypto';
 export const ROLE_RANK = {
   recruit: 1,
   member: 2,
-  veteran: 3,
-  officer: 4,
-  founder: 5,
+  officer: 3,
+  founder: 4,
 };
 
 export function roleAtLeast(userRole, minRole) {
@@ -188,10 +187,73 @@ export async function ensureSchema(sql) {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS twist_categories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS twist_warnings (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES twist_users(id) ON DELETE CASCADE,
+      message_id TEXT,
+      moderator_id TEXT,
+      moderator_nickname TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+
   // Safe schema migrations for existing databases
   await sql`ALTER TABLE twist_users ADD COLUMN IF NOT EXISTS membership_data JSONB NOT NULL DEFAULT '{}'::jsonb`;
+  await sql`ALTER TABLE twist_users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE twist_users ADD COLUMN IF NOT EXISTS player_class TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE twist_users ADD COLUMN IF NOT EXISTS profile_completed BOOLEAN NOT NULL DEFAULT FALSE`;
+  await sql`ALTER TABLE twist_users ADD COLUMN IF NOT EXISTS timeout_until TIMESTAMPTZ`;
   await sql`ALTER TABLE twist_applications ADD COLUMN IF NOT EXISTS answers JSONB NOT NULL DEFAULT '{}'::jsonb`;
   await sql`ALTER TABLE twist_applications ADD COLUMN IF NOT EXISTS form_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb`;
+  await sql`ALTER TABLE twist_channels ADD COLUMN IF NOT EXISTS category_id TEXT`;
+  await sql`ALTER TABLE twist_channels ADD COLUMN IF NOT EXISTS channel_type TEXT NOT NULL DEFAULT 'chat'`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS reply_to_id TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS reply_to_nickname TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS reply_to_snippet TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'active'`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS deleted_by TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS deleted_by_nickname TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS delete_reason_title TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS delete_reason_desc TEXT`;
+  await sql`ALTER TABLE twist_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
+
+  // Normalize any legacy veteran accounts to member (4-role hierarchy: recruit, member, officer, founder)
+  await sql`UPDATE twist_users SET role = 'member' WHERE role = 'veteran'`;
+  await sql`UPDATE twist_channels SET min_view_role = 'officer' WHERE min_view_role = 'veteran'`;
+  await sql`UPDATE twist_channels SET min_post_role = 'officer' WHERE min_post_role = 'veteran'`;
+
+  // Ensure starter category and core channels exist (General, Announcement, Important)
+  await sql`
+    INSERT INTO twist_categories (id, name, sort_order)
+    VALUES ('cat_twist', 'TW1ST', 0)
+    ON CONFLICT DO NOTHING
+  `;
+  await sql`
+    INSERT INTO twist_channels (id, name, description, min_view_role, min_post_role, is_pinned, category_id, channel_type)
+    VALUES
+      ('ch_general', 'general', 'Main team chat', 'recruit', 'recruit', FALSE, 'cat_twist', 'chat'),
+      ('ch_announcement', 'announcement', 'Official announcements (Officer+ post, permanent)', 'member', 'officer', TRUE, 'cat_twist', 'chat'),
+      ('ch_important', 'important', 'Important notices (Officer+ post, permanent)', 'member', 'officer', TRUE, 'cat_twist', 'chat')
+    ON CONFLICT DO NOTHING
+  `;
+  await sql`
+    UPDATE twist_channels
+    SET category_id = 'cat_twist'
+    WHERE id IN ('ch_general', 'ch_announcement', 'ch_important') AND category_id IS NULL
+  `;
 
   // Seed default application form if empty
   const formRows = await sql`SELECT id FROM twist_form_config WHERE id = 'default'`;
@@ -259,15 +321,7 @@ export async function ensureSchema(sql) {
 }
 
 export async function enforceAutoRules(sql) {
-  // 1. Auto-promote Members who have been official Members for >= 365 days to Veteran
-  await sql`
-    UPDATE twist_users
-    SET role = 'veteran'
-    WHERE role = 'member'
-      AND member_since IS NOT NULL
-      AND member_since <= NOW() - INTERVAL '365 days'
-  `;
-  // 2. Auto-lock Recruits whose 30-day trial has ended
+  // Auto-lock Recruits whose 30-day trial has ended
   await sql`
     UPDATE twist_users
     SET is_locked = TRUE
@@ -335,6 +389,7 @@ export async function getAuthedUser(sql, req) {
   await enforceAutoRules(sql);
   const rows = await sql`
     SELECT id, username, nickname, role, presence, bio, game_ids,
+           avatar_url, player_class, profile_completed, timeout_until,
            trial_ends_at, member_since, is_locked, created_at
     FROM twist_users
     WHERE id = ${session.uid}

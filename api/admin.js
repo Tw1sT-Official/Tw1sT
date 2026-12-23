@@ -1,7 +1,7 @@
 import { del, list } from '@vercel/blob';
 import { getDb, ensureSchema, enforceAutoRules, generateInviteCode, hashPassword, setCors } from './_db.js';
 
-const VALID_ROLES = new Set(['founder', 'officer', 'veteran', 'member', 'recruit']);
+const VALID_ROLES = new Set(['founder', 'officer', 'member', 'recruit']);
 
 export default async function handler(req, res) {
   setCors(res);

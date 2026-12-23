@@ -10,9 +10,9 @@ export default async function handler(req, res) {
     const user = await getAuthedUser(sql, req);
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
-    // All roles above Member (Veteran, Officer, Founder) can vote & act on Recruits!
-    if (!roleAtLeast(user.role, 'veteran')) {
-      return res.status(403).json({ error: 'Only Veterans, Officers, and Founder can review Recruits.' });
+    // Founder & Officers only
+    if (!roleAtLeast(user.role, 'officer')) {
+      return res.status(403).json({ error: 'Only Officers and Founder can review Recruits.' });
     }
 
     if (req.method === 'GET') {
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
         ORDER BY is_locked DESC, created_at ASC
       `;
       const votes = await sql`SELECT recruit_id, voter_id, choice FROM twist_recruit_votes`;
-      const eligibleRows = await sql`SELECT COUNT(*)::int AS c FROM twist_users WHERE role IN ('veteran','officer','founder')`;
+      const eligibleRows = await sql`SELECT COUNT(*)::int AS c FROM twist_users WHERE role IN ('officer','founder')`;
       const eligibleCount = Math.max(1, eligibleRows[0]?.c || 1);
 
       const enriched = recruits.map((r) => {

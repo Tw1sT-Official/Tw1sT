@@ -3,12 +3,16 @@ import {
   ensureSchema,
   enforceAutoRules,
   generateId,
+  generateInviteCode,
   hashPassword,
   verifyPassword,
   signToken,
   getAuthedUser,
+  roleAtLeast,
   setCors,
 } from './_db.js';
+
+const VALID_ROLES = new Set(['recruit', 'member', 'officer', 'founder']);
 
 export default async function handler(req, res) {
   setCors(res);
@@ -26,29 +30,121 @@ export default async function handler(req, res) {
       const roster = isFounder
         ? await sql`
             SELECT id, username, nickname, role, presence, bio, game_ids,
+                   avatar_url, player_class, profile_completed, timeout_until,
                    trial_ends_at, member_since, is_locked, created_at, membership_data
             FROM twist_users
             ORDER BY LOWER(nickname) ASC
           `
         : await sql`
             SELECT id, username, nickname, role, presence, bio, game_ids,
+                   avatar_url, player_class, profile_completed, timeout_until,
                    trial_ends_at, member_since, is_locked, created_at
             FROM twist_users
             ORDER BY LOWER(nickname) ASC
           `;
-      const myGroups = await sql`
-        SELECT group_id FROM twist_user_groups WHERE user_id = ${user.id}
+
+      const myGroups = await sql`SELECT group_id FROM twist_user_groups WHERE user_id = ${user.id}`;
+      const warnings = await sql`
+        SELECT id, message_id, moderator_nickname, title, description, acknowledged, created_at
+        FROM twist_warnings
+        WHERE user_id = ${user.id} AND acknowledged = FALSE
+        ORDER BY created_at DESC
+        LIMIT 20
       `;
+
+      let pendingModReviews = [];
+      if (isFounder) {
+        pendingModReviews = await sql`
+          SELECT m.id, m.channel_id, c.name AS channel_name, m.sender_id,
+                 u.nickname AS sender_nickname, u.role AS sender_role,
+                 m.body, m.image_url, m.deleted_by, m.deleted_by_nickname,
+                 m.delete_reason_title, m.delete_reason_desc, m.deleted_at, m.created_at
+          FROM twist_messages m
+          JOIN twist_users u ON u.id = m.sender_id
+          LEFT JOIN twist_channels c ON c.id = m.channel_id
+          WHERE m.moderation_status = 'pending_delete'
+          ORDER BY m.deleted_at DESC
+          LIMIT 50
+        `;
+      }
+
       return res.status(200).json({
         user,
         roster,
         joinedGroupIds: myGroups.map((r) => r.group_id),
+        warnings,
+        pendingModReviews,
       });
     }
 
     if (req.method === 'PUT') {
       const user = await getAuthedUser(sql, req);
       if (!user) return res.status(401).json({ error: 'Unauthorized' });
+
+      const action = (req.body?.action || '').toString();
+
+      // Dismiss a warning notice
+      if (action === 'ackWarning') {
+        const warningId = (req.body?.warningId || '').toString().trim();
+        if (!warningId) return res.status(400).json({ error: 'Missing warningId.' });
+        await sql`UPDATE twist_warnings SET acknowledged = TRUE WHERE id = ${warningId} AND user_id = ${user.id}`;
+        return res.status(200).json({ ok: true });
+      }
+
+      // Officer / Founder: Timeout user
+      if (action === 'timeoutUser') {
+        if (!roleAtLeast(user.role, 'officer')) {
+          return res.status(403).json({ error: 'Only Officers and Founder can timeout users.' });
+        }
+        const targetId = (req.body?.userId || '').toString().trim();
+        const minutes = Number(req.body?.minutes ?? 0);
+        if (!targetId) return res.status(400).json({ error: 'Missing userId.' });
+        const targetRows = await sql`SELECT id, role FROM twist_users WHERE id = ${targetId}`;
+        if (targetRows.length === 0) return res.status(404).json({ error: 'User not found.' });
+        if (roleAtLeast(targetRows[0].role, user.role) && user.role !== 'founder') {
+          return res.status(403).json({ error: 'Cannot timeout a user with equal or higher role.' });
+        }
+        const until = minutes > 0 ? new Date(Date.now() + minutes * 60 * 1000).toISOString() : null;
+        await sql`UPDATE twist_users SET timeout_until = ${until} WHERE id = ${targetId}`;
+        return res.status(200).json({ ok: true, timeoutUntil: until });
+      }
+
+      // Officer / Founder: Update user role
+      if (action === 'setUserRole') {
+        if (!roleAtLeast(user.role, 'officer')) {
+          return res.status(403).json({ error: 'Only Officers and Founder can update roles.' });
+        }
+        const targetId = (req.body?.userId || '').toString().trim();
+        const nextRole = (req.body?.role || '').toString().trim().toLowerCase();
+        if (!targetId || !VALID_ROLES.has(nextRole)) {
+          return res.status(400).json({ error: 'Invalid userId or role.' });
+        }
+        if (nextRole === 'founder' && user.role !== 'founder') {
+          return res.status(403).json({ error: 'Only Founder can assign Founder role.' });
+        }
+        if (nextRole === 'officer' && user.role !== 'founder') {
+          return res.status(403).json({ error: 'Only Founder can assign Officer role.' });
+        }
+        await sql`
+          UPDATE twist_users
+          SET role = ${nextRole},
+              is_locked = FALSE,
+              member_since = CASE WHEN ${nextRole} IN ('member','officer','founder') THEN COALESCE(member_since, NOW()) ELSE member_since END
+          WHERE id = ${targetId}
+        `;
+        return res.status(200).json({ ok: true, role: nextRole });
+      }
+
+      // Officer / Founder: Generate 6-char invite code inside Manage tab
+      if (action === 'generateInvite') {
+        if (!roleAtLeast(user.role, 'officer')) {
+          return res.status(403).json({ error: 'Only Officers and Founder can generate invites.' });
+        }
+        const code = generateInviteCode();
+        const expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+        await sql`INSERT INTO twist_invites (code, expires_at) VALUES (${code}, ${expiresAt}) ON CONFLICT DO NOTHING`;
+        return res.status(201).json({ ok: true, code, expiresAt });
+      }
 
       const curRows = await sql`SELECT * FROM twist_users WHERE id = ${user.id}`;
       const cur = curRows[0];
@@ -64,6 +160,12 @@ export default async function handler(req, res) {
       const nextBio = req.body?.bio !== undefined ? req.body.bio.toString().trim() : cur.bio;
       const nextPresence =
         req.body?.presence !== undefined ? req.body.presence.toString().trim() : cur.presence;
+      const nextAvatarUrl =
+        req.body?.avatarUrl !== undefined ? req.body.avatarUrl.toString().trim() : (cur.avatar_url || '');
+      const nextPlayerClass =
+        req.body?.playerClass !== undefined ? req.body.playerClass.toString().trim().slice(0, 32) : (cur.player_class || '');
+      const nextProfileCompleted =
+        req.body?.profileCompleted !== undefined ? Boolean(req.body.profileCompleted) : Boolean(cur.profile_completed);
       const nextGameIds =
         req.body?.gameIds !== undefined && typeof req.body.gameIds === 'object'
           ? req.body.gameIds
@@ -97,10 +199,13 @@ export default async function handler(req, res) {
       const updated = await sql`
         UPDATE twist_users
         SET username = ${nextUsername}, nickname = ${nextNickname}, bio = ${nextBio},
-            presence = ${nextPresence}, game_ids = ${JSON.stringify(nextGameIds)}::jsonb,
+            presence = ${nextPresence}, avatar_url = ${nextAvatarUrl},
+            player_class = ${nextPlayerClass}, profile_completed = ${nextProfileCompleted},
+            game_ids = ${JSON.stringify(nextGameIds)}::jsonb,
             password_hash = ${nextPwHash}
         WHERE id = ${user.id}
         RETURNING id, username, nickname, role, presence, bio, game_ids,
+                  avatar_url, player_class, profile_completed, timeout_until,
                   trial_ends_at, member_since, is_locked, created_at
       `;
       const token = signToken(updated[0]);
@@ -177,7 +282,6 @@ export default async function handler(req, res) {
           return res.status(403).json({ error: 'Invite code already claimed or expired.' });
         }
 
-        // Link application membership record if this invite code came from an approved application
         let membershipData = {};
         const appRows = await sql`
           SELECT id, ign, games, contact, message, answers, form_snapshot, created_at
@@ -203,14 +307,16 @@ export default async function handler(req, res) {
         }
 
         const inserted = await sql`
-          INSERT INTO twist_users (id, username, nickname, password_hash, role, trial_ends_at, member_since, membership_data)
+          INSERT INTO twist_users (id, username, nickname, password_hash, role, trial_ends_at, member_since, membership_data, profile_completed)
           VALUES (
             ${userId}, ${rawUsername}, ${nickname}, ${pwHash}, ${role},
             ${isFirstUser ? null : new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()},
             ${isFirstUser ? new Date().toISOString() : null},
-            ${JSON.stringify(membershipData)}::jsonb
+            ${JSON.stringify(membershipData)}::jsonb,
+            FALSE
           )
           RETURNING id, username, nickname, role, presence, bio, game_ids,
+                    avatar_url, player_class, profile_completed, timeout_until,
                     trial_ends_at, member_since, is_locked, created_at
         `;
         const token = signToken(inserted[0]);
@@ -233,6 +339,10 @@ export default async function handler(req, res) {
         presence: u.presence,
         bio: u.bio,
         game_ids: u.game_ids,
+        avatar_url: u.avatar_url || '',
+        player_class: u.player_class || '',
+        profile_completed: Boolean(u.profile_completed),
+        timeout_until: u.timeout_until,
         trial_ends_at: u.trial_ends_at,
         member_since: u.member_since,
         is_locked: u.is_locked,
